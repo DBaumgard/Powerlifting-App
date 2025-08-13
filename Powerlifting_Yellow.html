@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Powerlifting Progression Tracker</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #111827;
+            color: #f9fafb;
+        }
+        .difficulty-btn { transition: all 0.2s ease-in-out; }
+        .difficulty-btn:hover { transform: scale(1.05); }
+        .btn-easy { background-color: #10B981; color: white; }
+        .btn-easy:hover { background-color: #059669; }
+        .btn-normal { background-color: #3B82F6; color: white; }
+        .btn-normal:hover { background-color: #2563EB; }
+        .btn-hard { background-color: #EF4444; color: white; }
+        .btn-hard:hover { background-color: #DC2626; }
+        .card-selected { box-shadow: 0 0 0 2px #60A5FA; }
+        .current-lift-highlight {
+            border: 2px solid #FBBF24 !important; /* amber-400 */
+            box-shadow: 0 0 20px rgba(251, 191, 36, 0.4) !important;
+        }
+        .log-container::-webkit-scrollbar { width: 8px; }
+        .log-container::-webkit-scrollbar-track { background: #1f2937; }
+        .log-container::-webkit-scrollbar-thumb { background-color: #4b5563; border-radius: 10px; border: 2px solid #1f2937; }
+        .modal-backdrop {
+            background-color: rgba(0, 0, 0, 0.75);
+            backdrop-filter: blur(5px);
+        }
+        .file-input-label {
+            cursor: pointer;
+            border: 2px dashed #4B5563;
+            padding: 2rem;
+            border-radius: 0.5rem;
+            transition: all 0.2s ease-in-out;
+        }
+        .file-input-label:hover {
+            border-color: #60A5FA;
+            background-color: #1F2937;
+        }
+        .form-input {
+            background-color: #374151;
+            border: 1px solid #4B5563;
+            color: #F9FAFB;
+            border-radius: 0.375rem;
+            padding: 0.5rem 0.75rem;
+            width: 100%;
+            transition: border-color 0.2s;
+        }
+        .form-input:focus {
+            outline: none;
+            border-color: #60A5FA;
+            box-shadow: 0 0 0 2px #3B82F6;
+        }
+    </style>
+</head>
+<body class="antialiased">
+
+    <div id="app" class="container mx-auto p-4 md:p-6 lg:p-8">
+        <!-- Load Screen -->
+        <div id="load-screen">
+            <div class="text-center max-w-2xl mx-auto">
+                <h1 class="text-4xl md:text-5xl font-bold text-white tracking-tight">Powerlifting Tracker</h1>
+                <p class="text-gray-400 mt-4 text-lg">Your data is now saved to a file, safe on your computer.</p>
+                
+                <div class="mt-10 bg-gray-800 border border-gray-700 rounded-lg p-8">
+                    <h2 class="text-2xl font-bold text-cyan-400 mb-4">Load Your Workout Data</h2>
+                    <p class="text-gray-400 mb-6">Select your `workout-data.json` file to continue your program.</p>
+                    <input type="file" id="file-input" class="hidden" accept=".json">
+                    <label for="file-input" class="file-input-label block text-center">
+                        <span class="text-xl font-medium text-gray-300">Click here to select file</span>
+                    </label>
+                    <p class="text-gray-500 text-sm mt-6">First time? Click "Setup New Program" to design your routine.</p>
+                    <button id="setup-new-program-btn" class="mt-4 w-full bg-green-600 hover:bg-green-700 text-white font-bold py-3 rounded-lg transition-colors">Setup New Program</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Main App Content (hidden initially) -->
+        <div id="main-app" class="hidden">
+            <header class="text-center mb-8">
+                <h1 class="text-4xl md:text-5xl font-bold text-white tracking-tight">Powerlifting Tracker</h1>
+                <p id="cycle-status" class="text-gray-400 mt-2 text-lg"></p>
+                <button id="save-progress-btn" class="mt-4 bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-6 rounded-lg transition-colors shadow-lg">
+                    Save Progress to File
+                </button>
+            </header>
+
+            <div id="instruction-key" class="max-w-3xl mx-auto mb-8 p-4 bg-gray-800 border border-gray-700 rounded-lg text-sm">
+                <h3 class="font-bold text-center mb-3 text-gray-300 uppercase tracking-wider">Progression Key</h3>
+                <ul class="flex flex-col md:flex-row justify-around text-gray-400 text-center space-y-2 md:space-y-0">
+                    <li><span class="font-bold text-green-400">Easy:</span> Progress weight (+5 lbs).</li>
+                    <li><span class="font-bold text-blue-400">Normal:</span> Progress weight (+5 lbs). Stalls on 3rd Normal in a row.</li>
+                    <li><span class="font-bold text-red-400">Hard:</span> No weight increase. Deloads 10% on 3rd Hard in a row.</li>
+                </ul>
+            </div>
+
+            <main id="main-content">
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                    <div>
+                        <h2 class="text-2xl font-bold text-cyan-400 border-b-2 border-cyan-400/30 pb-2 mb-6">Primary Lifts</h2>
+                        <div id="primary-lifts-container" class="space-y-6"></div>
+                    </div>
+                    <div>
+                        <h2 class="text-2xl font-bold text-amber-400 border-b-2 border-amber-400/30 pb-2 mb-6">Optional Lifts</h2>
+                        <div id="optional-lifts-container" class="space-y-6"></div>
+                    </div>
+                </div>
+
+                <div id="workout-log-section" class="mt-12 hidden">
+                    <h2 id="log-title" class="text-2xl font-bold text-gray-300 mb-4">Workout Log</h2>
+                    <div class="bg-gray-800 rounded-lg shadow-lg p-2">
+                        <div id="log-container" class="log-container max-h-72 overflow-y-auto"></div>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+    
+    <!-- Modals -->
+    <div id="program-setup-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 modal-backdrop hidden">
+        <div class="bg-gray-800 rounded-lg shadow-2xl p-8 max-w-4xl w-full border border-gray-600">
+            <h2 id="setup-modal-title" class="text-3xl font-bold text-white mb-6 text-center">Setup Your Program</h2>
+            <form id="program-setup-form" class="space-y-6">
+                <div>
+                    <h3 class="text-xl font-bold text-cyan-400 mb-3">Primary Lifts (4)</h3>
+                    <div id="primary-lifts-form" class="space-y-3"></div>
+                </div>
+                <div>
+                    <h3 class="text-xl font-bold text-amber-400 mb-3">Optional Lifts (4)</h3>
+                    <div id="optional-lifts-form" class="space-y-3"></div>
+                </div>
+            </form>
+            <div class="mt-8 flex justify-end space-x-4">
+                <button id="cancel-setup-btn" type="button" class="bg-gray-600 hover:bg-gray-500 text-white font-bold py-2 px-6 rounded-lg transition-colors">Cancel</button>
+                <button id="confirm-setup-btn" type="submit" form="program-setup-form" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-6 rounded-lg transition-colors">Confirm & Begin</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="cycle-complete-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 modal-backdrop hidden">
+        <div class="bg-gray-800 rounded-lg shadow-2xl p-8 max-w-lg w-full text-center border border-gray-600">
+            <h2 class="text-3xl font-bold text-green-400 mb-4">7-Stage Cycle Complete!</h2>
+            <p class="text-gray-300 mb-6">Congratulations! Save your progress, export your log, and then set up your next cycle.</p>
+            <div class="space-y-4">
+                <button id="final-save-btn" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-lg transition-colors">1. Save Final Progress</button>
+                <button id="download-csv-btn" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 rounded-lg transition-colors">2. Download Workout Log (CSV)</button>
+                <button id="start-new-cycle-btn" class="w-full bg-green-600 hover:bg-green-700 text-white font-bold py-3 rounded-lg transition-colors">3. Setup New Cycle</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="undo-confirm-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 modal-backdrop hidden">
+        <div class="bg-gray-800 rounded-lg shadow-2xl p-8 max-w-md w-full text-center border border-gray-600">
+            <h2 class="text-2xl font-bold text-yellow-400 mb-4">Undo Last Workout?</h2>
+            <p class="text-gray-300 mb-6">This will revert the lift to its previous state. Remember to save your progress after undoing.</p>
+            <div class="flex justify-center space-x-4">
+                <button id="cancel-undo-btn" class="bg-gray-600 hover:bg-gray-500 text-white font-bold py-2 px-8 rounded-lg transition-colors">Cancel</button>
+                <button id="confirm-undo-btn" class="bg-red-600 hover:bg-red-700 text-white font-bold py-2 px-8 rounded-lg transition-colors">Yes, Undo</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- CONFIGURATION ---
+        const defaultLiftsData = [
+            { id: 'bench', name: 'Bench Press', currentWeight: 185, reps: '1x6', backoffReps: '4x3', isOptional: false, order: 1 },
+            { id: 'deadlift', name: 'Deadlift', currentWeight: 315, reps: '1x3', backoffReps: '4x1', isOptional: false, order: 2 },
+            { id: 'paused-bench', name: 'Paused Bench Press', currentWeight: 185, reps: '4x2', backoffReps: '', isOptional: false, order: 3 },
+            { id: 'paused-deadlift', name: 'Paused Deadlift', currentWeight: 315, reps: '4x2', backoffReps: '', isOptional: false, order: 4 },
+            { id: 'squat', name: 'Squat', currentWeight: 315, reps: '1x6', backoffReps: '4x3', isOptional: true, order: 5 },
+            { id: 'front-squat', name: 'Front Squat', currentWeight: 135, reps: '1x6', backoffReps: '4x3', isOptional: true, order: 6 },
+            { id: 'ohp', name: 'Overhead Press', currentWeight: 135, reps: '1x6', backoffReps: '4x3', isOptional: true, order: 7 },
+            { id: 'row', name: 'Bent Over Row', currentWeight: 155, reps: '1x6', backoffReps: '4x3', isOptional: true, order: 8 },
+        ];
+        const TOTAL_STAGES = 7;
+        const LOCAL_STORAGE_KEY = 'powerliftingTrackerState';
+
+        // --- APPLICATION STATE ---
+        let liftsData = [];
+        let programState = {};
+        let selectedLiftId = null;
+        let liftIdToUndo = null;
+
+        // --- DOM ELEMENTS ---
+        let loadScreen, mainApp, fileInput, setupNewProgramBtn, saveProgressBtn, mainContentEl,
+            primaryLiftsContainer, optionalLiftsContainer, workoutLogSection, logTitleEl,
+            logContainerEl, cycleStatusEl, programSetupModal, cycleCompleteModal, undoConfirmModal;
+
+        function initializeDOMElements() {
+            loadScreen = document.getElementById('load-screen');
+            mainApp = document.getElementById('main-app');
+            fileInput = document.getElementById('file-input');
+            setupNewProgramBtn = document.getElementById('setup-new-program-btn');
+            saveProgressBtn = document.getElementById('save-progress-btn');
+            mainContentEl = document.getElementById('main-content');
+            primaryLiftsContainer = document.getElementById('primary-lifts-container');
+            optionalLiftsContainer = document.getElementById('optional-lifts-container');
+            workoutLogSection = document.getElementById('workout-log-section');
+            logTitleEl = document.getElementById('log-title');
+            logContainerEl = document.getElementById('log-container');
+            cycleStatusEl = document.getElementById('cycle-status');
+            programSetupModal = document.getElementById('program-setup-modal');
+            cycleCompleteModal = document.getElementById('cycle-complete-modal');
+            undoConfirmModal = document.getElementById('undo-confirm-modal');
+        }
+
+        // --- FILE & STATE LOGIC ---
+        function handleFileLoad(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const state = JSON.parse(e.target.result);
+                    if (state.liftsData && state.programState) {
+                        liftsData = state.liftsData;
+                        programState = state.programState;
+                        startApp();
+                    } else {
+                        alert('Invalid data file.');
+                    }
+                } catch (error) {
+                    alert('Error reading file. Make sure it is a valid workout-data.json file.');
+                    console.error("File parsing error:", error);
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        function saveStateToFile() {
+            const state = { liftsData, programState };
+            const stateString = JSON.stringify(state, null, 2);
+            const blob = new Blob([stateString], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = 'workout-data.json';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+        }
+
+        // --- INITIALIZATION ---
+        function startApp() {
+            loadScreen.classList.add('hidden');
+            mainApp.classList.remove('hidden');
+            renderAllLifts();
+            updateCycleStatus();
+        }
+
+        function main() {
+            initializeDOMElements();
+            if (localStorage.getItem(LOCAL_STORAGE_KEY)) {
+                localStorage.removeItem(LOCAL_STORAGE_KEY);
+                location.reload();
+                return; 
+            }
+            addEventListeners();
+        }
+
+        // --- CYCLE & UI LOGIC ---
+        function updateCycleStatus() {
+            const currentStage = programState.currentStage || 1;
+            if (currentStage > TOTAL_STAGES) {
+                cycleStatusEl.innerHTML = `<span class="font-bold text-green-400">Cycle Complete!</span> Time to start a new one.`;
+                mainContentEl.style.display = 'none';
+                cycleCompleteModal.classList.remove('hidden');
+            } else {
+                cycleStatusEl.textContent = `Stage ${currentStage} of ${TOTAL_STAGES}`;
+                mainContentEl.style.display = 'block';
+                cycleCompleteModal.classList.add('hidden');
+            }
+        }
+
+        function determineNextPrimaryLiftId() {
+            const primaryLifts = liftsData.filter(l => !l.isOptional).sort((a, b) => a.order - b.order);
+            if (!primaryLifts.length) return null;
+
+            for (const lift of primaryLifts) {
+                const completedInThisStage = (lift.history || []).some(entry => entry.stage === programState.currentStage);
+                if (!completedInThisStage) {
+                    return lift.id;
+                }
+            }
+            return null;
+        }
+
+        function renderAllLifts() {
+            primaryLiftsContainer.innerHTML = '';
+            optionalLiftsContainer.innerHTML = '';
+            
+            const nextLiftId = determineNextPrimaryLiftId();
+            const sortedLifts = liftsData.sort((a, b) => a.order - b.order);
+
+            sortedLifts.forEach(lift => {
+                const liftCard = createLiftCard(lift, lift.id === nextLiftId);
+                if (lift.isOptional) {
+                    optionalLiftsContainer.appendChild(liftCard);
+                } else {
+                    primaryLiftsContainer.appendChild(liftCard);
+                }
+            });
+            addCardEventListeners();
+        }
+
+        function createLiftCard(lift, isNextLift) {
+            const card = document.createElement('div');
+            let cardClasses = `lift-card relative bg-gray-800 rounded-lg p-5 shadow-lg border border-gray-700 transition-shadow duration-200`;
+            if (selectedLiftId === lift.id) {
+                cardClasses += ' card-selected';
+            } else if (isNextLift) {
+                cardClasses += ' current-lift-highlight';
+            }
+            card.className = cardClasses;
+            card.dataset.liftId = lift.id;
+
+            const workoutCount = lift.history ? lift.history.length : 0;
+            const workoutCounterHTML = `<div class="absolute top-3 right-3 bg-gray-900 text-cyan-400 text-xs font-bold px-2 py-1 rounded-full">WORKOUT #${workoutCount + 1}</div>`;
+
+            const streakIndicator = (lift.hardStreak || 0) >= 2 ? `<div class="text-center mt-3"><span class="text-xs font-medium bg-red-500/30 text-red-400 rounded-full px-2 py-1">Deload warning (${lift.hardStreak} Hard)</span></div>` 
+                : ((lift.normalStreak || 0) >= 2 ? `<div class="text-center mt-3"><span class="text-xs font-medium bg-yellow-500/20 text-yellow-300 rounded-full px-2 py-1">Stalled (${lift.normalStreak} Normals)</span></div>` : '<div class="h-7 mt-3"></div>');
+            const headerHTML = `<h3 class="text-xl font-bold text-white pr-24">${lift.name}</h3>`;
+
+            const repSchemeDisplay = lift.backoffReps 
+                ? `<p class="text-lg text-gray-300 mt-1">${lift.reps} <span class="text-gray-500">then</span> ${lift.backoffReps}</p>`
+                : `<p class="text-lg text-gray-300 mt-1">${lift.reps}</p>`;
+
+            const actionButtons = `
+                <div class="mt-2">
+                    <p class="text-sm font-medium text-gray-400 mb-2 text-center">Rate this workout's difficulty:</p>
+                    <div class="grid grid-cols-3 gap-2">
+                        <button data-difficulty="Easy" class="difficulty-btn btn-easy font-bold py-2 rounded-md">EASY</button>
+                        <button data-difficulty="Normal" class="difficulty-btn btn-normal font-bold py-2 rounded-md">NORMAL</button>
+                        <button data-difficulty="Hard" class="difficulty-btn btn-hard font-bold py-2 rounded-md">HARD</button>
+                    </div>
+                </div>
+            `;
+
+            card.innerHTML = `
+                ${workoutCounterHTML}
+                ${headerHTML}
+                <div class="my-4 text-center">
+                    <p class="text-5xl font-bold text-blue-400">${lift.currentWeight}<span class="text-2xl font-medium text-gray-400"> lbs</span></p>
+                    ${repSchemeDisplay}
+                </div>
+                ${streakIndicator}
+                ${actionButtons}
+            `;
+            return card;
+        }
+
+        function renderWorkoutLog(liftId) {
+            const lift = liftsData.find(l => l.id === liftId);
+            if (!lift) return;
+            workoutLogSection.classList.remove('hidden');
+            logTitleEl.textContent = `Workout Log: ${lift.name}`;
+            logContainerEl.innerHTML = '';
+            if (!lift.history || lift.history.length === 0) {
+                logContainerEl.innerHTML = '<p class="text-gray-500 p-4 text-center">No history for this lift yet.</p>';
+                return;
+            }
+            const reversedHistory = [...lift.history].reverse();
+            reversedHistory.forEach((entry, index) => {
+                const difficultyColors = { Easy: 'text-green-400', Normal: 'text-blue-400', Hard: 'text-red-400' };
+                const logEntryEl = document.createElement('div');
+                logEntryEl.className = 'flex justify-between items-center p-3 border-b border-gray-700 last:border-b-0';
+                
+                let undoButtonHTML = '';
+                if (index === 0) {
+                    undoButtonHTML = `<button class="undo-btn text-sm text-blue-400 hover:text-blue-300 font-medium" data-lift-id="${lift.id}">Undo</button>`;
+                }
+
+                logEntryEl.innerHTML = `
+                    <div class="flex-1"><span class="font-medium text-gray-300">${entry.date}</span></div>
+                    <div class="flex-1 text-center"><span class="text-gray-200">${entry.weight} lbs</span></div>
+                    <div class="flex-1 text-right flex items-center justify-end space-x-4">
+                        <span class="font-bold w-16 text-left ${difficultyColors[entry.difficulty] || 'text-gray-400'}">${entry.difficulty}</span>
+                        <div class="w-12 text-right">${undoButtonHTML}</div>
+                    </div>
+                `;
+                logContainerEl.appendChild(logEntryEl);
+            });
+        }
+
+        // --- EVENT HANDLING & LOGIC ---
+        function addCardEventListeners() {
+            document.querySelectorAll('.lift-card').forEach(card => {
+                const liftId = card.dataset.liftId;
+                
+                card.addEventListener('click', (e) => {
+                    if (e.target.tagName === 'BUTTON') return;
+                    selectedLiftId = liftId;
+                    renderAllLifts();
+                    renderWorkoutLog(liftId);
+                });
+
+                card.querySelectorAll('.difficulty-btn').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const difficulty = btn.dataset.difficulty;
+                        completeWorkout(liftId, difficulty);
+                    });
+                });
+            });
+        }
+        
+        function completeWorkout(liftId, difficulty) {
+            const liftIndex = liftsData.findIndex(l => l.id === liftId);
+            if (liftIndex === -1) return;
+
+            const lift = liftsData[liftIndex];
+            let nextWeight = lift.currentWeight;
+            let nextNormalStreak = lift.normalStreak || 0;
+            let nextHardStreak = lift.hardStreak || 0;
+            
+            const previousNormalStreak = nextNormalStreak;
+            const previousHardStreak = nextHardStreak;
+
+            if (difficulty === 'Easy') {
+                nextWeight += 5; 
+                nextNormalStreak = 0;
+                nextHardStreak = 0;
+            } else if (difficulty === 'Normal') {
+                if (nextNormalStreak >= 2) {
+                    nextNormalStreak++;
+                } else { 
+                    nextWeight += 5; 
+                    nextNormalStreak++; 
+                }
+                nextHardStreak = 0;
+            } else if (difficulty === 'Hard') {
+                nextHardStreak++;
+                nextNormalStreak = 0;
+                if (nextHardStreak >= 3) {
+                    nextWeight = Math.round((lift.currentWeight * 0.9) / 5) * 5;
+                    nextHardStreak = 0;
+                }
+            }
+            
+            const newHistoryEntry = { 
+                date: new Date().toISOString().split('T')[0], 
+                weight: lift.currentWeight, 
+                difficulty: difficulty,
+                previousNormalStreak: previousNormalStreak,
+                previousHardStreak: previousHardStreak,
+                stage: programState.currentStage
+            };
+            const updatedHistory = [newHistoryEntry, ...(lift.history || [])];
+            
+            liftsData[liftIndex] = { ...lift, currentWeight: nextWeight, normalStreak: nextNormalStreak, hardStreak: nextHardStreak, history: updatedHistory };
+            
+            checkStageCompletion();
+            renderAllLifts();
+            renderWorkoutLog(liftId);
+        }
+
+        function checkStageCompletion() {
+            const primaryLiftIds = liftsData.filter(l => !l.isOptional).map(l => l.id);
+            if (primaryLiftIds.length === 0) return;
+            const currentStage = programState.currentStage;
+
+            const completedLiftsInStage = new Set();
+            liftsData.forEach(lift => {
+                if (!lift.isOptional && (lift.history || []).some(entry => entry.stage === currentStage)) {
+                    completedLiftsInStage.add(lift.id);
+                }
+            });
+
+            if (completedLiftsInStage.size === primaryLiftIds.length) {
+                programState.currentStage++;
+                updateCycleStatus();
+            }
+        }
+
+        function undoLastWorkout() {
+            if (!liftIdToUndo) return;
+            const liftIndex = liftsData.findIndex(l => l.id === liftIdToUndo);
+            if (liftIndex === -1) return;
+
+            const lift = liftsData[liftIndex];
+            if (!lift.history || lift.history.length === 0) return;
+
+            const lastWorkout = lift.history.shift(); 
+
+            lift.currentWeight = lastWorkout.weight;
+            lift.normalStreak = lastWorkout.previousNormalStreak;
+            lift.hardStreak = lastWorkout.previousHardStreak;
+
+            liftsData[liftIndex] = lift;
+            
+            const stageOfUndoneWorkout = lastWorkout.stage;
+            if (stageOfUndoneWorkout < programState.currentStage) {
+                programState.currentStage = stageOfUndoneWorkout;
+                updateCycleStatus();
+            }
+
+            renderAllLifts();
+            renderWorkoutLog(liftIdToUndo);
+            liftIdToUndo = null;
+        }
+
+        function exportToCSV() {
+            let csvContent = "data:text/csv;charset=utf-8,Date,Lift Name,Weight (lbs),Difficulty\n";
+            liftsData.forEach(lift => {
+                if (lift.history && lift.history.length > 0) {
+                    const sortedHistory = [...lift.history].sort((a,b) => new Date(a.date) - new Date(b.date));
+                    sortedHistory.forEach(entry => {
+                        csvContent += `${entry.date},"${lift.name}",${entry.weight},${entry.difficulty}\n`;
+                    });
+                }
+            });
+            const encodedUri = encodeURI(csvContent);
+            const link = document.createElement("a");
+            link.setAttribute("href", encodedUri);
+            link.setAttribute("download", `powerlifting_log_${new Date().toISOString().split('T')[0]}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        function showProgramSetupForm(isNewCycle = false) {
+            const formDataSource = isNewCycle ? liftsData : defaultLiftsData;
+            const primaryForm = document.getElementById('primary-lifts-form');
+            const optionalForm = document.getElementById('optional-lifts-form');
+            primaryForm.innerHTML = '';
+            optionalForm.innerHTML = '';
+
+            document.getElementById('setup-modal-title').textContent = isNewCycle ? 'Setup New Cycle' : 'Setup Your Program';
+
+            formDataSource.forEach((lift) => {
+                const formRow = document.createElement('div');
+                formRow.className = 'grid grid-cols-1 md:grid-cols-4 gap-2 items-center';
+                formRow.innerHTML = `
+                    <input type="text" data-key="name" value="${lift.name}" class="form-input md:col-span-2" placeholder="Lift Name">
+                    <input type="number" data-key="currentWeight" value="${lift.currentWeight}" class="form-input" placeholder="Weight">
+                    <div class="grid grid-cols-2 gap-1">
+                        <input type="text" data-key="reps" value="${lift.reps}" class="form-input" placeholder="SetsxReps">
+                        <input type="text" data-key="backoffReps" value="${lift.backoffReps}" class="form-input" placeholder="Backoff">
+                    </div>
+                `;
+                if (lift.isOptional) {
+                    optionalForm.appendChild(formRow);
+                } else {
+                    primaryForm.appendChild(formRow);
+                }
+            });
+            programSetupModal.classList.remove('hidden');
+        }
+
+        function handleProgramSetupSubmit(e) {
+            e.preventDefault();
+            const newLiftsData = [];
+            let order = 1;
+
+            document.querySelectorAll('#primary-lifts-form > div').forEach(row => {
+                newLiftsData.push({
+                    id: row.querySelector('[data-key="name"]').value.toLowerCase().replace(/\s+/g, '-'),
+                    name: row.querySelector('[data-key="name"]').value,
+                    currentWeight: parseInt(row.querySelector('[data-key="currentWeight"]').value) || 0,
+                    reps: row.querySelector('[data-key="reps"]').value,
+                    backoffReps: row.querySelector('[data-key="backoffReps"]').value,
+                    isOptional: false,
+                    order: order++,
+                    normalStreak: 0,
+                    hardStreak: 0,
+                    history: []
+                });
+            });
+            document.querySelectorAll('#optional-lifts-form > div').forEach(row => {
+                 newLiftsData.push({
+                    id: row.querySelector('[data-key="name"]').value.toLowerCase().replace(/\s+/g, '-'),
+                    name: row.querySelector('[data-key="name"]').value,
+                    currentWeight: parseInt(row.querySelector('[data-key="currentWeight"]').value) || 0,
+                    reps: row.querySelector('[data-key="reps"]').value,
+                    backoffReps: row.querySelector('[data-key="backoffReps"]').value,
+                    isOptional: true,
+                    order: order++,
+                    normalStreak: 0,
+                    hardStreak: 0,
+                    history: []
+                });
+            });
+            
+            liftsData = newLiftsData;
+            programState = { currentStage: 1 };
+            
+            programSetupModal.classList.add('hidden');
+            cycleCompleteModal.classList.add('hidden');
+            startApp();
+        }
+
+        // --- GLOBAL EVENT LISTENERS ---
+        function addEventListeners() {
+            fileInput.addEventListener('change', handleFileLoad);
+            setupNewProgramBtn.addEventListener('click', () => showProgramSetupForm(false));
+            saveProgressBtn.addEventListener('click', saveStateToFile);
+            
+            document.getElementById('final-save-btn').addEventListener('click', saveStateToFile);
+            document.getElementById('download-csv-btn').addEventListener('click', exportToCSV);
+            document.getElementById('start-new-cycle-btn').addEventListener('click', () => showProgramSetupForm(true));
+            
+            document.getElementById('program-setup-form').addEventListener('submit', handleProgramSetupSubmit);
+            document.getElementById('cancel-setup-btn').addEventListener('click', () => {
+                programSetupModal.classList.add('hidden');
+            });
+
+            document.getElementById('cancel-undo-btn').addEventListener('click', () => {
+                undoConfirmModal.classList.add('hidden');
+                liftIdToUndo = null;
+            });
+            document.getElementById('confirm-undo-btn').addEventListener('click', () => {
+                undoLastWorkout();
+                undoConfirmModal.classList.add('hidden');
+            });
+
+            logContainerEl.addEventListener('click', (e) => {
+                if (e.target && e.target.classList.contains('undo-btn')) {
+                    liftIdToUndo = e.target.dataset.liftId;
+                    undoConfirmModal.classList.remove('hidden');
+                }
+            });
+        }
+
+        // --- START THE APP ---
+        document.addEventListener('DOMContentLoaded', main);
+    </script>
+</body>
+</html>
